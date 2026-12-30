@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Hagekrig</title>
+<meta name="description" content="Nettleserspill i et norsk hus med hage: duell mot en venn, eller øving mot roboter.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#17191a;--ink:#f6efe4;--tegl:#d8462f;--tre:#e7cfa6;--dim:#b9b2a6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+h1,h2,.num,button{font-family:"Barlow Condensed","Arial Narrow",sans-serif}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+button:focus-visible,input:focus-visible{outline:3px solid var(--tre);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<style>
+#menu{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(16px,4vw,56px);background:linear-gradient(90deg,#121415f2 0,#121415c4 34%,#12141500 68%);overflow:auto}
+#panel{width:min(480px,100%);margin-block:auto 0}
+h1{font-weight:800;font-size:clamp(40px,6.4vw,72px);line-height:.92;margin:0 0 14px;text-wrap:balance}
+#lead{margin:0 0 20px;max-width:44ch;color:#e4dccf}
+.big{border:0;background:var(--tegl);color:#fff;font-size:26px;font-weight:800;min-height:56px;padding:8px 30px;border-radius:4px;cursor:pointer}
+.big:hover{background:#ec5a41}.big:disabled{background:#4a4643;color:#cfc7ba;cursor:progress}
+#diff{display:flex;gap:6px;margin:0 0 16px;padding:0;border:0}
+#gfx{display:flex;gap:6px}#diff button,#gfx button{flex:1;min-height:44px;background:#2a2d2e;color:var(--ink);border:2px solid transparent;border-radius:4px;font-size:20px;font-weight:600;cursor:pointer}
+#diff button[aria-pressed=true],#gfx button[aria-pressed=true]{border-color:var(--tre);background:#3a3a36}
+#bar{height:6px;background:#3a3d3e;border-radius:3px;margin:14px 0 0;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--tre)}
+#keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:4px 12px;margin:18px 0 0;font-size:15px}
+#keys dt{font-weight:600;color:var(--tre)}#keys dd{margin:0}
+.sl{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:center;margin:10px 0;min-height:44px}
+.sl input{width:100%;accent-color:var(--tre);height:28px}
+#note,#note2{font-size:15px;color:var(--tre);margin:14px 0 0;overflow-wrap:anywhere}
+.alt{background:#3a3d3e}.alt:hover{background:#4d5152}
+#friend{display:grid;gap:12px;margin:0 0 22px;padding:0 0 22px;border-bottom:1px solid #ffffff2e;justify-items:start}
+label{font-weight:600}#friend label{display:grid;gap:4px;width:100%}
+#friend input{font:600 18px Barlow,sans-serif;min-height:46px;padding:6px 12px;border:2px solid #5a5e5f;border-radius:4px;background:#101213;color:var(--ink);width:100%}
+#joinF{display:flex;gap:8px;align-items:end;width:100%}#jcode{text-transform:uppercase;letter-spacing:.12em}
+#joinF button,#copy{border:0;border-radius:4px;background:#3a3d3e;color:var(--ink);font-size:20px;font-weight:600;min-height:46px;padding:6px 18px;cursor:pointer;flex:none}#joinF button.big{background:var(--tegl);color:#fff}
+h2{font-weight:800;font-size:clamp(36px,5vw,56px);line-height:1;margin:0 0 10px}#ls{margin:0 0 16px}
+#invite{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:0 0 18px}#code{font-size:52px;font-weight:800;line-height:1;letter-spacing:.08em;color:var(--tre);user-select:text;-webkit-user-select:text}
+table{border-collapse:collapse;width:100%;margin:0 0 20px}th{text-align:left;color:var(--dim);font-weight:600;font-size:14px}td,th{padding:7px 10px 7px 0;font-variant-numeric:tabular-nums}td{border-top:1px solid #ffffff24;font-size:18px}td:first-child::before{content:'';display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);margin-right:10px}
+#board{position:fixed;left:50%;top:16%;transform:translateX(-50%);width:min(480px,92%);background:#121415e6;border-radius:6px;padding:16px 20px 0;z-index:3}
+</style>
+<main id="menu">
+  <section id="panel">
+    <div id="home"><h1 id="ttl">Hagekrig</h1>
+    <p id="lead">Én mot én i kjeller, stue, loft og hage. Førstemann til 10 vinner.</p>
+    <div id="friend">
+      <label for="nick">Navnet ditt<input id="nick" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
+      <button class="big" id="mk" disabled>Lag duell</button>
+      <form id="joinF"><label for="jcode">Har du en kode?<input id="jcode" maxlength="80" autocomplete="off" spellcheck="false" placeholder="ABCDE"></label><button id="jn" disabled>Bli med</button></form>
+    </div>
+    <fieldset id="diff" aria-label="Vanskelighetsgrad"><button data-d="0">Rolig</button><button data-d="1" aria-pressed="true">Normal</button><button data-d="2">Vrang</button></fieldset>
+    <div id="opts">
+      <div class="sl"><span>Grafikk</span><div id="gfx" role="group" aria-label="Grafikk"><button data-g="0">Auto</button><button data-g="1">Lav</button><button data-g="2">Høy</button></div></div>
+      <label class="sl" for="sens">Musfølsomhet<input id="sens" type="range" min="0.2" max="3" step="0.1" value="1"></label>
+      <label class="sl" for="vol">Lydstyrke<input id="vol" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+    </div>
+    <button class="big alt" id="play" disabled>Laster huset</button>
+    <button class="big" id="again" hidden style="background:#3a3d3e">Start på nytt</button>
+    <button class="big alt" id="home2" hidden>Til menyen</button>
+    <div id="bar"><i></i></div>
+    <dl id="keys">
+      <dt>W A S D</dt><dd>Gå</dd><dt>Mus</dt><dd>Sikt, venstreklikk skyter</dd><dt>Høyreklikk</dt><dd>Sikt nøyere</dd>
+      <dt>Shift</dt><dd>Løp</dd><dt>Mellomrom</dt><dd>Hopp</dd><dt>R</dt><dd>Lad</dd><dt>1 2 3</dt><dd>Bytt våpen</dd><dt>Tab</dt><dd>Poeng</dd><dt>Esc</dt><dd>Pause</dd>
+    </dl>
+    <p id="note" role="status"></p></div>
+    <div id="lobby" hidden>
+      <h2 id="lt">Duell</h2><p id="ls"></p>
+      <div id="invite"><span id="code" class="num"></span><button id="copy">Kopier lenke</button></div>
+      <table><thead><tr><th>Spiller</th><th>Poeng</th><th>Tap</th><th>Ping</th></tr></thead><tbody id="lobbyR"></tbody></table>
+      <button class="big" id="go">Start duellen</button> <button class="big alt" id="quit">Forlat</button>
+      <p id="note2" role="status"></p>
+    </div>
+  </section>
+</main>
+
+<div id="board" hidden><table><thead><tr><th>Spiller</th><th>Poeng</th><th>Tap</th><th>Ping</th></tr></thead><tbody id="boardR"></tbody></table></div>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #000c}
+#hud>*{position:absolute}
+#x{left:50%;top:50%;width:0;height:0}
+#x i{position:absolute;background:#fff;box-shadow:0 0 2px #000}
+#x i:nth-child(1),#x i:nth-child(2){width:2px;height:9px;left:-1px}#x i:nth-child(3),#x i:nth-child(4){height:2px;width:9px;top:-1px}
+#hit{left:50%;top:50%;width:30px;height:30px;margin:-15px;opacity:0;background:linear-gradient(45deg,transparent 46%,#fff 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#fff 46% 54%,transparent 54%);-webkit-mask:radial-gradient(circle,transparent 7px,#000 8px);mask:radial-gradient(circle,transparent 7px,#000 8px)}
+#hit.k{filter:brightness(0) saturate(1) invert(40%) sepia(90%) saturate(2500%) hue-rotate(345deg)}
+#hp{left:24px;bottom:20px;width:230px}#hp .num,#am .num{font-size:52px;font-weight:800;line-height:1}
+#hpb{height:8px;background:#0008;border-radius:2px;overflow:hidden}#hpb i{display:block;height:100%;background:var(--tegl);width:100%}
+#am{right:24px;bottom:20px;text-align:right}#am small{font-size:26px;opacity:.8}
+#wn{font-weight:600}
+#top{left:24px;top:18px}#top .num{font-size:34px;font-weight:800;line-height:1}
+#map{right:20px;top:18px;width:190px;height:190px;border-radius:6px;background:#121415b0}
+#room{right:20px;top:212px;width:190px;text-align:center;font-weight:600}
+#msg{left:0;right:0;top:20%;text-align:center;font:800 clamp(30px,5vw,54px)/1.05 "Barlow Condensed","Arial Narrow",sans-serif;opacity:0;transition:opacity .35s}
+#msg small{display:block;font:600 19px/1.4 Barlow,sans-serif}
+#feed{left:24px;bottom:118px;font-weight:600}
+#dmg{inset:0;box-shadow:inset 0 0 150px 30px #c3200fd0;opacity:0}
+#dir{left:50%;top:50%;width:220px;height:220px;margin:-110px;opacity:0;background:conic-gradient(from -24deg,#ff4a2e 0 48deg,transparent 0);-webkit-mask:radial-gradient(circle,transparent 97px,#000 98px 107px,transparent 108px);mask:radial-gradient(circle,transparent 97px,#000 98px 107px,transparent 108px)}
+</style>
+<div id="hud" hidden>
+  <div id="dmg"></div><div id="dir"></div><div id="x"><i></i><i></i><i></i><i></i></div><div id="hit"></div>
+  <div id="top"><div class="num" id="wave">Bølge 1</div><div id="left"></div><div id="score">0 poeng</div></div>
+  <canvas id="map" width="380" height="380"></canvas><div id="room"></div>
+  <div id="msg" role="status"></div><div id="feed"></div>
+  <div id="hp"><div class="num" id="hpn">100</div><div id="hpb"><i></i></div></div>
+  <div id="am"><div id="wn">Pistol</div><div class="num"><span id="mag">18</span> <small id="res"></small></div></div>
+</div>
+
+<script src="vendor/peerjs.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/build/index.module.js"}}</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
