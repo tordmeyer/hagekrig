@@ -22,13 +22,15 @@ export function createMatch({ limit = 10, spawns, items = [], rng = Math.random 
   const setPhase = (ph, t) => { phase = ph; return { e: 'phase', phase, t, left: ph === 'count' ? COUNTDOWN : 0 }; };
   const last = p => p.hist[p.hist.length - 1];
 
-  // Far from living enemies, but anything beyond 16 m is equally good so the choice stays unpredictable.
+  // Far from living enemies, but anything from 16 to 34 m is equally good so the choice stays unpredictable
+  // and nobody has to walk across the whole neighbourhood to find the other one.
   function pickSpawn(id) {
     const foes = [...players.values()].filter(q => q.id !== id && q.alive).map(last);
     let best = spawns[0], bs = -1;
     for (const s of spawns) {
       let d = 16; for (const f of foes) d = Math.min(d, Math.hypot(s[0] - f.x, (s[1] - f.y) * 2, s[2] - f.z)); // another floor counts double
-      const v = d + rng() * 3; if (v > bs) { bs = v; best = s; }
+      let far = 1e9; for (const f of foes) far = Math.min(far, Math.hypot(s[0] - f.x, s[2] - f.z));
+      const v = d - (foes.length ? Math.max(0, far - 34) * .5 : 0) + rng() * 3; if (v > bs) { bs = v; best = s; }
     }
     return best;
   }

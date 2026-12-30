@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createDuel } from './duel.js';
+import { createDuel } from './duel.js?v=2';
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -64,9 +64,9 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), new THREE.Shad
 sky.renderOrder = -1; scene.add(sky);
 const sun = new THREE.DirectionalLight(0xffffff, 1);
 sun.color.setRGB(5.2, 3.7, 2.1);
-sun.position.set(8, 0, -6).addScaledVector(SUN, 60); sun.target.position.set(8, 0, -6);
+sun.position.set(-4, -2, 6).addScaledVector(SUN, 80); sun.target.position.set(-4, -2, 6);
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;
-Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 22, bottom: -22, near: 5, far: 120 });
+Object.assign(sun.shadow.camera, { left: -47, right: 47, top: 34, bottom: -34, near: 5, far: 170 });
 scene.add(sun, sun.target);
 
 /* ---------- baked light volume, patched into every world material ---------- */
@@ -97,6 +97,7 @@ function patch(m, o = {}) {
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vColor.a>.525?.85:0.;');
     }
     if (o.leaf) f = f.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/gl_FrontFacing \? 1\.0 : - ?1\.0/, '1.0'));
+    if (o.leaf) f = f.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor*=.25;material.specularF90=.12;'); // leaves must not turn white against the sun
     // a degenerate triangle must not leak NaN into the reflection maps
     f = f.replace('#include <opaque_fragment>', 'if(!(outgoingLight.r+outgoingLight.g+outgoingLight.b<1e4))outgoingLight=vec3(.05);\n#include <opaque_fragment>');
     s.fragmentShader = f;
@@ -138,8 +139,8 @@ function roofTexture() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 async function load() {
-  const meta = await (await fetch('model.json')).json();
-  const raw = await bytes('model.bin.gz', meta.gz, meta.size), buf = raw.buffer;
+  const meta = await (await fetch('model.json?v=2')).json();
+  const raw = await bytes('model.bin.gz?v=2', meta.gz, meta.size), buf = raw.buffer;
   const A = (T, [o, n]) => new T(buf, o, n);
   // light volume
   vol = meta.vol; const nv = vol.dim.reduce((a, b) => a * b) * 4;
@@ -167,12 +168,12 @@ async function load() {
     const g = geo(m); let mat;
     if (m.key.endsWith('.png')) { // leaf cards
       mat = std({ vertexColors: true, side: THREE.DoubleSide, roughness: .7, alphaTest: .42, alphaToCoverage: true }, { world: 1, leaf: 1 });
-      jobs.push(tl.loadAsync('tex/' + m.key.slice(2)).then(t => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.repeat.set(m.us, m.us); t.offset.set(...m.u0); mat.map = t; mat.needsUpdate = true; }));
+      jobs.push(tl.loadAsync('tex/' + m.key.slice(2) + '?v=2').then(t => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.repeat.set(m.us, m.us); t.offset.set(...m.u0); mat.map = t; mat.needsUpdate = true; }));
     } else if (m.uv) {
       mat = std({ vertexColors: true, side: THREE.DoubleSide, roughness: /accoya|eik|laminat|flis_|kj_|furu|teak|panel/.test(m.key) ? .5 : .9 }, { world: 1 });
       const set = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(m.us, m.us); t.offset.set(...m.u0); };
       if (m.key === 'roof') { mat.map = roof.clone(); set(mat.map); }
-      else jobs.push(tl.loadAsync('tex/' + m.key.slice(2)).then(t => { set(t); mat.map = t; mat.needsUpdate = true; }));
+      else jobs.push(tl.loadAsync('tex/' + m.key.slice(2) + '?v=2').then(t => { set(t); mat.map = t; mat.needsUpdate = true; }));
     } else mat = mats[m.key];
     const mesh = new THREE.Mesh(g, mat); mesh.position.fromArray(m.cen); mesh.scale.setScalar(m.sc);
     (zones[m.zone] ||= []).push(mesh); mesh.castShadow = !m.zone.startsWith('far') && m.key !== 'emit' && m.key !== 'trans'; mesh.receiveShadow = m.key !== 'emit';
@@ -441,7 +442,7 @@ function pushOut() {
     for (const g of glass) if (g.on && g.flat && g.box.max.y > P.p.y + .3 && g.box.min.y < P.p.y + 1.6) { const x = clamp(P.p.x, g.box.min.x, g.box.max.x), z = clamp(P.p.z, g.box.min.z, g.box.max.z), dx = P.p.x - x, dz = P.p.z - z, l = Math.hypot(dx, dz); if (l < RAD && l > 1e-4) { P.p.x += dx / l * (RAD - l); P.p.z += dz / l * (RAD - l); moved = true; } }
     if (!moved) break;
   }
-  P.p.x = clamp(P.p.x, -8.8, 22.8); P.p.z = clamp(P.p.z, -23.2, 11.6);
+  P.p.x = clamp(P.p.x, -41.6, 33.6); P.p.z = clamp(P.p.z, -26.6, 38.6);
 }
 const dn = V(0, -1, 0), up = V(0, 1, 0), gr = new THREE.Ray();
 function floorY(up_ = .46) { let best = -1e9; for (const [x, z] of [[0, 0], [.14, 0], [-.14, 0], [0, .14], [0, -.14]]) { gr.origin.set(P.p.x + x, P.p.y + up_, P.p.z + z); gr.direction.copy(dn); const h = bvh.raycastFirst(gr, THREE.DoubleSide); if (h) best = Math.max(best, P.p.y + up_ - h.distance); } return best; }
@@ -531,15 +532,15 @@ function updateDrops(dt) {
     if (take) { scene.remove(d.g); drops.splice(i, 1); } }
 }
 // [navn, x0, x1, y0, y1 (mot hagen), høyde]
-const ROOMS = [['Hagestue', 12.7, 15.7, 6.9, 14.7, 0], ['Drivhuset', .2, 4.3, 19.9, 23.2, 2], ['Vaskerom', .2, 3.35, 5.2, 7, 0], ['WC', 5, 7.4, 7.15, 9.1, 0], ['Hall', 3.35, 7.1, 3.7, 9.2, 0], ['Kjøkken', .2, 3.9, -.1, 5.2, 0], ['Spisestue', 3.9, 7.3, -.9, 3.7, 0], ['Stue', 7.1, 11.6, 0, 7.1, 0], ['Altan', 7.8, 16.1, -1.3, 6.85, 0], ['Terrasse', 7.4, 16, 6.85, 16.5, 0], ['Inngang', -.1, 3.3, 7.1, 9.3, 0], ['Garasje', 11.7, 15.9, 5.5, 11.4, -2.7], ['Carport', 11.6, 16.1, -1.3, 5.5, -2.9], ['Verksted', 7.5, 11.6, 7.2, 11.4, -2.7], ['Bad i kjeller', 3.6, 7.3, 7.2, 9.2, -2.7], ['Bod', .2, 3.5, 5.7, 7.1, -2.7], ['Soverom øst', .2, 3.5, -.8, 5.7, -2.7], ['Soverom vest', 7.65, 11.6, .1, 4, -2.7], ['Skorom', 7.1, 9.65, 5.5, 7.1, -2.7], ['Gang', 7.6, 11.6, 4, 7.1, -2.7], ['Trapperom', 4.9, 7.6, 3.55, 7.1, -2.7], ['Gang', 3.5, 4.9, 3.55, 7.2, -2.7], ['Kjellerstue', 3.5, 7.65, -.9, 3.6, -2.7], ['Soverom øst loft', .2, 4, .1, 3.6, 2.7], ['Soverom rosa', 7.65, 11.6, .1, 3.6, 2.7], ['Hovedsoverom', 7.7, 11.6, 3.6, 8.3, 2.7], ['Bad på loftet', .2, 4.9, 3.6, 7.1, 2.7], ['Loftstue', 3.9, 7.7, -.9, 7.1, 2.7], ['Gata', -10, 25, -13, -5.7, -3.4], ['Innkjørsel', -2, 16, -5.8, 0, -3.1], ['Øvre hage', -2, 16, 18.5, 24, 2], ['Bakhagen', -2, 16, 9, 18.5, 0], ['Hos naboen', -10, 25, -13, 24, 0]];
+const ROOMS = [['Hagestue', 12.7, 15.7, 6.9, 14.7, 0], ['Drivhuset', .2, 4.3, 19.9, 23.2, 2], ['Vaskerom', .2, 3.35, 5.2, 7, 0], ['WC', 5, 7.4, 7.15, 9.1, 0], ['Hall', 3.35, 7.1, 3.7, 9.2, 0], ['Kjøkken', .2, 3.9, -.1, 5.2, 0], ['Spisestue', 3.9, 7.3, -.9, 3.7, 0], ['Stue', 7.1, 11.6, 0, 7.1, 0], ['Altan', 7.8, 16.1, -1.3, 6.85, 0], ['Terrasse', 7.4, 16, 6.85, 16.5, 0], ['Inngang', -.1, 3.3, 7.1, 9.3, 0], ['Garasje', 11.7, 15.9, 5.5, 11.4, -2.7], ['Carport', 11.6, 16.1, -1.3, 5.5, -2.9], ['Verksted', 7.5, 11.6, 7.2, 11.4, -2.7], ['Bad i kjeller', 3.6, 7.3, 7.2, 9.2, -2.7], ['Bod', .2, 3.5, 5.7, 7.1, -2.7], ['Soverom øst', .2, 3.5, -.8, 5.7, -2.7], ['Soverom vest', 7.65, 11.6, .1, 4, -2.7], ['Skorom', 7.1, 9.65, 5.5, 7.1, -2.7], ['Gang', 7.6, 11.6, 4, 7.1, -2.7], ['Trapperom', 4.9, 7.6, 3.55, 7.1, -2.7], ['Gang', 3.5, 4.9, 3.55, 7.2, -2.7], ['Kjellerstue', 3.5, 7.65, -.9, 3.6, -2.7], ['Soverom øst loft', .2, 4, .1, 3.6, 2.7], ['Soverom rosa', 7.65, 11.6, .1, 3.6, 2.7], ['Hovedsoverom', 7.7, 11.6, 3.6, 8.3, 2.7], ['Bad på loftet', .2, 4.9, 3.6, 7.1, 2.7], ['Loftstue', 3.9, 7.7, -.9, 7.1, 2.7], ['Lekeplassen', -13, 19, -21, -10.6, -3.2], ['Gata', -42, 34, -11, -5.7, -3.2], ['Innkjørsel', -2, 16, -5.8, 0, -3.1], ['Øvre hage', -1.5, 16, 18.5, 24, 2], ['Bakhagen', -1.5, 16, 9, 18.5, 0], ['Hos naboen', -43, 35, -40, 28, 0]];
 function roomAt(p) { const y = -p.z; for (const [n, a, b, c, d, h] of ROOMS) if (p.x >= a && p.x <= b && y >= c && y <= d && (Math.abs(p.y - h) < 1.45 || n === 'Hos naboen')) return n; return ''; }
 
 /* ---------- minimap ---------- */
 const mapC = $('map').getContext('2d'), layers = [];
-function drawMaps() { for (const [a, b] of [[-5, -1.35], [-1.35, 1.3], [1.3, 5]]) { const c = document.createElement('canvas'); c.width = 32 * 14; c.height = 36 * 14; const g = c.getContext('2d'); for (let i = 0; i < nav.n; i++) { const y = nav.p[i * 3 + 1]; if (y < a || y >= b) continue; const x = nav.p[i * 3], z = nav.p[i * 3 + 2], inn = x > 0 && x < 11.6 && z < .9 && z > -9.2; g.fillStyle = inn ? '#d9bd8d' : '#7f8a80'; g.fillRect((x + 9 - .125) * 14, (z + 23.5 - .125) * 14, 3.8, 3.8); } layers.push(c); } }
+const MS = 10; function drawMaps() { for (const [a, b] of [[-20, -1.35], [-1.35, 1.3], [1.3, 20]]) { const c = document.createElement('canvas'); c.width = 76 * MS; c.height = 66 * MS; const g = c.getContext('2d'); for (let i = 0; i < nav.n; i++) { const y = nav.p[i * 3 + 1], x = nav.p[i * 3], z = nav.p[i * 3 + 2], inn = x > 0 && x < 11.6 && z < .9 && z > -9.2, lot = x > -.4 && x < 16.4 && z < 1.4 && z > -17; if (lot && (y < a || y >= b)) continue; g.fillStyle = inn ? '#d9bd8d' : z > 5.6 && z < 10.6 ? '#9a9c9c' : '#7f8a80'; g.fillRect((x + 42 - .125) * MS, (z + 27 - .125) * MS, MS / 4 + .3, MS / 4 + .3); } layers.push(c); } }
 function drawMap() {
-  const g = mapC, S = 380, z = 1.35; g.clearRect(0, 0, S, S); const f = P.p.y < -1.35 ? 0 : P.p.y < 1.3 ? 1 : 2; g.save(); g.beginPath(); g.roundRect(0, 0, S, S, 12); g.clip(); g.translate(S / 2, S / 2); g.rotate(P.yaw); g.scale(z, z); const px = (P.p.x + 9) * 14, pz = (P.p.z + 23.5) * 14; g.globalAlpha = .85; g.drawImage(layers[f], -px, -pz); g.globalAlpha = 1;
-  const dot = (x, z2, c, r, al) => { let X = (x + 9) * 14 - px, Z = (z2 + 23.5) * 14 - pz; const l = Math.hypot(X, Z), m = 128; if (l > m) { X *= m / l; Z *= m / l; } g.globalAlpha = al; g.fillStyle = c; g.beginPath(); g.arc(X, Z, r, 0, 7); g.fill(); };
+  const g = mapC, S = 380, z = 1.35; g.clearRect(0, 0, S, S); const f = P.p.y < -1.35 ? 0 : P.p.y < 1.3 ? 1 : 2; g.save(); g.beginPath(); g.roundRect(0, 0, S, S, 12); g.clip(); g.translate(S / 2, S / 2); g.rotate(P.yaw); g.scale(z, z); const px = (P.p.x + 42) * MS, pz = (P.p.z + 27) * MS; g.globalAlpha = .85; g.drawImage(layers[f], -px, -pz); g.globalAlpha = 1;
+  const dot = (x, z2, c, r, al) => { let X = (x + 42) * MS - px, Z = (z2 + 27) * MS - pz; const l = Math.hypot(X, Z), m = 128; if (l > m) { X *= m / l; Z *= m / l; } g.globalAlpha = al; g.fillStyle = c; g.beginPath(); g.arc(X, Z, r, 0, 7); g.fill(); };
   for (const d of drops) dot(d.g.position.x, d.g.position.z, d.kind === 'w' ? '#fff' : LG[d.kind], d.kind === 'w' ? 6 : 4, Math.abs(d.y - P.p.y) < 1.8 ? 1 : .45); for (const e of foes) dot(e.p.x, e.p.z, '#ff4a2e', e.type === 'boss' ? 9 : 6, Math.abs(e.p.y - P.p.y) < 1.6 ? 1 : .5); if (duel) for (const a of duel.others.values()) if (a.alive && duel.seenShooting(a.id)) dot(a.pos.x, a.pos.z, duel.colors[a.id % 2], 7, Math.abs(a.pos.y - P.p.y) < 1.6 ? 1 : .5); g.restore();
   g.fillStyle = '#fff'; g.beginPath(); g.moveTo(S / 2, S / 2 - 13); g.lineTo(S / 2 + 9, S / 2 + 10); g.lineTo(S / 2, S / 2 + 5); g.lineTo(S / 2 - 9, S / 2 + 10); g.fill();
 }
@@ -666,8 +667,10 @@ function updateCam(dt) {
 const floorOf = p => p.y < -1.3 ? 0 : p.y < 1.6 ? 1 : 2;
 let shown = '';
 function cull() { // storeys and gardens that cannot be seen from here are not drawn
-  const inn = state !== 'menu' && duel?.phase !== 'wait' && roomInside(P.p), k = inn ? 'i' + floorOf(P.p) : P.p.z < -10 ? 'back' : 'out'; if (k === shown) return; shown = k;
-  const hide = { i0: ['int2', 'back', 'near2', 'near3', 'far2', 'far3'], i1: [], i2: ['int0'], back: ['int0'], out: [] }[k];
+  const orbit = state === 'menu' || duel?.phase === 'wait', inn = !orbit && roomInside(P.p), p = P.p;
+  const away = !orbit && Math.hypot(Math.max(0, -p.x, p.x - 16), Math.max(0, -24 - p.z, p.z - 6)) > 13, k = inn ? 'i' + floorOf(p) : (p.z < -10 ? 'back' : p.z > 4 ? 'street' : 'out') + (away ? 's' : ''); if (k === shown) return; shown = k;
+  const hide = { i0: ['int2', 'int2s', 'back', 'backs', 'n2', 'n5', 'n8', 'far2', 'far3'], i1: [], i2: ['int0', 'int0s'], back: ['int0', 'int0s', 'fronts'], street: ['backs'], out: [] }[k.replace(/s$/, '')] || [];
+  if (away) hide.push('int0s', 'int1s', 'int2s', 'backs', 'fronts', 'houses'); // small things in and around the house
   for (const z in zones) { const v = !hide.includes(z); for (const m of zones[z]) m.visible = v; }
 }
 function render() {
@@ -685,4 +688,4 @@ function frame(now) {
 let resizeDirty = false; addEventListener('resize', () => resizeDirty = true);
 setGfx();
 load().then(() => { bar.parentElement.hidden = true; state = 'menu'; $('play').disabled = $('mk').disabled = $('jn').disabled = false; menu('start'); invited(); requestAnimationFrame(frame); }).catch(e => { console.error(e); $('play').textContent = 'Kunne ikke laste'; $('note').textContent = 'Modellen lot seg ikke laste. Last siden på nytt. (' + e.message + ')'; });
-if (location.hash.includes('test')) window.game = { get duel() { return duel; }, get open() { return open; }, shoot, setW, HP, HND, GUN, guns, rig, gunScene, gunCam, THREE, scene, P, G, nav, foes, shots, drops, glass, doors, keys, camera, renderer, step, render, flow, nodeAt, spawn, floorY, sees, begin, roomAt, smash, opt, set state(s) { state = s; }, get state() { return state; }, setMouse(b) { mouse = clicked = b; }, setRmb(b) { rmb = b; }, stop() { halt = true; } };
+if (location.hash.includes('test')) window.game = { drawMap, get duel() { return duel; }, get open() { return open; }, shoot, setW, HP, HND, GUN, guns, rig, gunScene, gunCam, THREE, scene, P, G, nav, foes, shots, drops, glass, doors, keys, camera, renderer, step, render, flow, nodeAt, spawn, floorY, sees, begin, roomAt, smash, opt, set state(s) { state = s; }, get state() { return state; }, setMouse(b) { mouse = clicked = b; }, setRmb(b) { rmb = b; }, stop() { halt = true; } };

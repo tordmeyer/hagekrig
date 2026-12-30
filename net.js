@@ -10,7 +10,7 @@
 // Binary state:   Float64Array [uid, seq, sentAt, ...values]
 // 'hello' and 'no' must keep their shape in future versions, or the version check stops working.
 
-const VERSION = 1, PREFIX = 'hagekrig-', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const VERSION = 2, PREFIX = 'hagekrig-', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const MAX_GUESTS = 1, STATE_CHANNEL = 10, MAX_STATE = 64;
 const GUEST_TEXT = 16384, HOST_TEXT = 65536;        // max characters per text message, by sender
 const STATE_MS = 1000 / 30, BACKLOG = 16384;        // skip state while this much is still queued

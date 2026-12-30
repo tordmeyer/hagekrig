@@ -1,8 +1,8 @@
 // Duel mode: glue between the game, the network (net.js), the rules (match.js, host only) and the other players (avatar.js).
-import { createNet } from './net.js';
-import { createMatch } from './match.js';
-import { SPAWNS, ITEMS } from './arena.js';
-import { loadAvatar, Avatar } from './avatar.js';
+import { createNet } from './net.js?v=2';
+import { createMatch } from './match.js?v=2';
+import { SPAWNS, ITEMS } from './arena.js?v=2';
+import { loadAvatar, Avatar } from './avatar.js?v=2';
 
 const COLORS = ['#e0452f', '#2f8fe0'];
 const LIMIT = 10;
